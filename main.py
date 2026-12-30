@@ -24,27 +24,29 @@ def get_schedule_data():
         logging.fatal(f"get exception: {e}")
         return None
 
-def get_weapons_data():
+def get_weapons_data() -> dict:
     ua = UserAgent()
     try:
         response = requests.get(
-            url = "https://wikiwiki.jp/splatoon3mix/サーモンラン/ブキ別立ち回り",
-            headers = {'User-Agent': str(ua.chrome)}
+            url="https://wikiwiki.jp/splatoon3mix/サーモンラン/ブキ別立ち回り",
+            headers={'User-Agent': str(ua.chrome)},
+            timeout=10,
         )
-        if response.status_code == 200:
-            weapons = {}
-            html = response.content.decode(response.apparent_encoding)
-            soup = BeautifulSoup(html, 'html.parser')
-            weapons_html = soup.select("div#content div.h-scrollable:not(:first-child) > table > tbody > tr > td > a")
-            for weapon_html in weapons_html:
-                url = weapon_html.attrs["href"]
-                if len(weapon_html.select("img")) != 0:
-                    name = weapon_html.select_one("img").attrs["alt"]
-                    weapons[name] = f"https://wikiwiki.jp{url}"
-            return weapons
-    except requests.exceptions.RequestException:
-        logging.fatal("failed to get salmonrun weapon data")
-        return None
+        response.raise_for_status()
+    except requests.exceptions.RequestException as error:
+        logging.warning("Could not fetch weapon guide links: %s", error)
+        return {}
+
+    weapons = {}
+    html = response.content.decode(response.apparent_encoding)
+    soup = BeautifulSoup(html, 'html.parser')
+    weapons_html = soup.select("div#content div.h-scrollable:not(:first-child) > table > tbody > tr > td > a")
+    for weapon_html in weapons_html:
+        url = weapon_html.attrs["href"]
+        if len(weapon_html.select("img")) != 0:
+            name = weapon_html.select_one("img").attrs["alt"]
+            weapons[name] = f"https://wikiwiki.jp{url}"
+    return weapons
 
 def create_description(weapons:list, all_weapons:dict) -> str:
     description = ""
